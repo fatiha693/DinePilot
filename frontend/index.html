@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DinePilot — Dev Console</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #2a2e38;
+    --text: #e6e8ec;
+    --muted: #8a90a0;
+    --accent: #4f8cff;
+    --ok: #3ecf8e;
+    --err: #ff5d6c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  header input {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    width: 220px;
+  }
+  #session-badge {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  #session-badge.logged-in { color: var(--ok); }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 16px 24px;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  section.card h2 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  form.row { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 3px; }
+  input {
+    background: #0d0f14;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    width: 100%;
+  }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button.secondary { background: #2a2e38; }
+  button.danger { background: var(--err); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .status-PENDING { color: #e0a63e; }
+  .status-PAID { color: var(--ok); }
+  #log {
+    grid-column: 1 / -1;
+    max-height: 320px;
+    overflow-y: auto;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 12px;
+  }
+  .log-entry { border-bottom: 1px solid var(--border); padding: 8px 0; }
+  .log-entry .line1 { display: flex; gap: 8px; }
+  .log-status-2 { color: var(--ok); }
+  .log-status-4, .log-status-5 { color: var(--err); }
+  .log-entry pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-all; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>DinePilot Dev Console</h1>
+    <div class="sub">Manual dev/test UI — not part of the course deliverable. Talks to the API Gateway only.</div>
+  </div>
+  <div>
+    <label>Gateway base URL</label>
+    <input id="baseUrl" value="http://localhost:8080">
+  </div>
+  <div id="session-badge">not logged in</div>
+</header>
+
+<main>
+
+  <section class="card" id="auth-card">
+    <h2>Account</h2>
+    <form class="row" id="register-form">
+      <div style="flex:1"><label>Name</label><input name="name" value="Test User" required></div>
+      <div style="flex:1"><label>Email</label><input name="email" type="email" required></div>
+      <div style="flex:1"><label>Password</label><input name="password" type="password" value="secret123" required></div>
+      <div style="flex:1"><label>Phone</label><input name="phone" value="0123456789"></div>
+      <button type="submit">Register</button>
+    </form>
+    <form class="row" id="login-form">
+      <div style="flex:1"><label>Email</label><input name="email" type="email" required></div>
+      <div style="flex:1"><label>Password</label><input name="password" type="password" required></div>
+      <button type="submit">Login</button>
+      <button type="button" class="secondary" id="logout-btn">Logout</button>
+    </form>
+  </section>
+
+  <section class="card" id="profile-card">
+    <h2>Profile</h2>
+    <div id="profile-view" class="empty">Log in to load your profile.</div>
+    <form id="update-form" style="display:none">
+      <label>Name</label><input name="name">
+      <label>Phone</label><input name="phone">
+      <button type="submit">Update Profile</button>
+    </form>
+    <form class="row" id="address-form" style="display:none">
+      <div style="flex:1"><label>Label</label><input name="label" value="Home"></div>
+      <div style="flex:1"><label>Street</label><input name="street" required></div>
+      <div style="flex:1"><label>City</label><input name="city" required></div>
+      <div style="flex:1"><label>Zip</label><input name="zip" required></div>
+      <button type="submit">Add Address</button>
+    </form>
+  </section>
+
+  <section class="card" id="billing-card">
+    <h2>Billing</h2>
+    <form class="row" id="invoice-form">
+      <div style="flex:1"><label>Order ID</label><input name="orderId" value="order-1" required></div>
+      <div style="flex:1"><label>Amount</label><input name="amount" type="number" step="0.01" value="25.00" required></div>
+      <button type="submit">Create Invoice</button>
+    </form>
+    <table id="invoice-table">
+      <thead><tr><th>ID</th><th>Order</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="empty" id="invoice-empty">No invoices created yet this session.</div>
+  </section>
+
+  <section class="card" id="log">
+    <h2>Activity log</h2>
+    <div id="log-body"></div>
+  </section>
+
+</main>
+
+<script>
+const state = {
+  token: localStorage.getItem('dinepilot_token') || null,
+  customerId: localStorage.getItem('dinepilot_customerId') || null,
+  invoices: []
+};
+
+const $ = (id) => document.getElementById(id);
+
+function baseUrl() { return $('baseUrl').value.replace(/\/$/, ''); }
+
+function logEntry(method, path, status, reqBody, resBody) {
+  const el = document.createElement('div');
+  el.className = 'log-entry';
+  const statusClass = 'log-status-' + String(status)[0];
+  el.innerHTML = `
+    <div class="line1">
+      <strong>${method}</strong>
+      <span>${path}</span>
+      <span class="${statusClass}">${status}</span>
+    </div>
+    <pre>${resBody ? JSON.stringify(resBody, null, 2) : ''}</pre>
+  `;
+  $('log-body').prepend(el);
+}
+
+async function api(method, path, body, auth = false) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (auth && state.token) headers['Authorization'] = 'Bearer ' + state.token;
+
+  const res = await fetch(baseUrl() + path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined
+  });
+
+  let json = null;
+  const text = await res.text();
+  if (text) { try { json = JSON.parse(text); } catch (e) { json = text; } }
+
+  logEntry(method, path, res.status, body, json);
+
+  if (!res.ok) throw new Error((json && json.error) || `HTTP ${res.status}`);
+  return json;
+}
+
+function setSession(token, customerId) {
+  state.token = token;
+  state.customerId = customerId;
+  localStorage.setItem('dinepilot_token', token);
+  localStorage.setItem('dinepilot_customerId', customerId);
+  updateSessionBadge();
+  loadProfile();
+}
+
+function clearSession() {
+  state.token = null;
+  state.customerId = null;
+  localStorage.removeItem('dinepilot_token');
+  localStorage.removeItem('dinepilot_customerId');
+  updateSessionBadge();
+  $('profile-view').textContent = 'Log in to load your profile.';
+  $('profile-view').className = 'empty';
+  $('update-form').style.display = 'none';
+  $('address-form').style.display = 'none';
+}
+
+function updateSessionBadge() {
+  const badge = $('session-badge');
+  if (state.token) {
+    badge.textContent = 'logged in — customerId: ' + state.customerId;
+    badge.classList.add('logged-in');
+  } else {
+    badge.textContent = 'not logged in';
+    badge.classList.remove('logged-in');
+  }
+}
+
+async function loadProfile() {
+  if (!state.token) return;
+  try {
+    const profile = await api('GET', `/api/customers/${state.customerId}`, null, true);
+    $('profile-view').className = '';
+    $('profile-view').innerHTML = `
+      <strong>${profile.name}</strong><br>
+      ${profile.email} · ${profile.phone || 'no phone'}<br>
+      Addresses: ${profile.addresses.length ? profile.addresses.map(a => `${a.label}: ${a.street}, ${a.city} ${a.zip}`).join('; ') : 'none'}
+    `;
+    $('update-form').style.display = 'flex';
+    $('update-form').name.value = profile.name;
+    $('update-form').phone.value = profile.phone || '';
+    $('address-form').style.display = 'flex';
+  } catch (e) {
+    $('profile-view').textContent = 'Failed to load profile: ' + e.message;
+  }
+}
+
+$('register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    const res = await api('POST', '/api/customers/register', {
+      name: f.name.value, email: f.email.value, password: f.password.value, phone: f.phone.value
+    });
+    setSession(res.token, res.customerId);
+  } catch (err) { alert('Register failed: ' + err.message); }
+});
+
+$('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    const res = await api('POST', '/api/customers/login', { email: f.email.value, password: f.password.value });
+    setSession(res.token, res.customerId);
+  } catch (err) { alert('Login failed: ' + err.message); }
+});
+
+$('logout-btn').addEventListener('click', clearSession);
+
+$('update-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await api('PUT', `/api/customers/${state.customerId}`, { name: f.name.value, phone: f.phone.value }, true);
+    loadProfile();
+  } catch (err) { alert('Update failed: ' + err.message); }
+});
+
+$('address-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await api('POST', `/api/customers/${state.customerId}/addresses`, {
+      label: f.label.value, street: f.street.value, city: f.city.value, zip: f.zip.value
+    }, true);
+    f.street.value = ''; f.city.value = ''; f.zip.value = '';
+    loadProfile();
+  } catch (err) { alert('Add address failed: ' + err.message); }
+});
+
+function renderInvoices() {
+  const tbody = document.querySelector('#invoice-table tbody');
+  tbody.innerHTML = '';
+  $('invoice-empty').style.display = state.invoices.length ? 'none' : 'block';
+  state.invoices.forEach(inv => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${inv.id}</td>
+      <td>${inv.orderId}</td>
+      <td>$${Number(inv.amount).toFixed(2)}</td>
+      <td class="status-${inv.status}">${inv.status}</td>
+      <td>${inv.status === 'PENDING' ? `<button data-id="${inv.id}" class="pay-btn secondary">Pay</button>` : ''}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.querySelectorAll('.pay-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      try {
+        const updated = await api('POST', `/api/billing/invoices/${id}/pay`);
+        state.invoices = state.invoices.map(i => i.id == id ? updated : i);
+        renderInvoices();
+      } catch (err) { alert('Pay failed: ' + err.message); }
+    });
+  });
+}
+
+$('invoice-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (!state.customerId) { alert('Log in first so the invoice has a customerId.'); return; }
+  try {
+    const inv = await api('POST', '/api/billing/invoices', {
+      orderId: f.orderId.value, customerId: state.customerId, amount: parseFloat(f.amount.value)
+    });
+    state.invoices.push(inv);
+    renderInvoices();
+  } catch (err) { alert('Create invoice failed: ' + err.message); }
+});
+
+updateSessionBadge();
+if (state.token) loadProfile();
+</script>
+
+</body>
+</html>
